@@ -16,7 +16,7 @@ const DEFAULTS = {
   overlay: { enabled: false, corner: 'tr', x: 20, y: 20, display: null },
   // language: null = ainda nao escolheu (segue o idioma do Windows). seenVersion: ultima versao cujas novidades foram mostradas
   // gpuCompositing: composicao de video do Chromium pela GPU. Desligada (padrao) o app inicia com --disable-gpu-compositing; vale so apos reiniciar
-  // mapProvider: mapa da aba Mapa (izurvive | nasdara); ver mapview.js
+  // mapProvider: mapa da aba Mapa (izurvive | nasdara | krasna); ver mapview.js
   app: { language: null, seenVersion: null, gpuCompositing: false, mapProvider: 'izurvive' },
 };
 

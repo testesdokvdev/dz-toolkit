@@ -498,7 +498,7 @@ input[type="time"] { color-scheme: dark; }
 .radio-code span.unknown { color: var(--amber); }
 .radio-also { flex-basis: 100%; color: var(--muted); font-size: 12px; }
 
-/* ---------------- Mapa (iZurvive / Nasdara Map) ---------------- */
+/* ---------------- Mapa (iZurvive / Nasdara Map / Krasna) ---------------- */
 #page-map.active { display: flex; flex-direction: column; height: 100%; min-height: 320px; }
 /* Mais espaco para o mapa: menos margem em volta enquanto esta aba esta aberta */
 .content:has(#page-map.active) { padding: 14px 18px 18px; }

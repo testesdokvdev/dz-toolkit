@@ -14,7 +14,7 @@ Projeto independente e não oficial, de código aberto sob a licença [MIT](LICE
 | Monitor de Servidor | Consulta o servidor (Steam A2S, UDP) e avisa com som e alerta na tela quando ele voltar, sem precisar ficar atualizando o DayZ Launcher. O "Status ao vivo" mostra hora do jogo, fila, jogadores, ping e se a versão do seu jogo bate com a do servidor |
 | Relógio na tela | Mostra a hora do jogo, como o servidor informa, num canto da tela, por cima do DZ em janela ou janela sem bordas. Não pega clique nem foco |
 | Rádio Nasdara | Só para o mapa Nasdara (Badlands): escuta o som do DZ, decodifica o morse do rádio dos bunkers (80.0 MHz, de noite) e mostra a grade do mapa e o código da porta de cada bunker, com abertura da posição no iZurvive |
-| Mapa | Mapas interativos dentro do app: [iZurvive](https://www.izurvive.com/) ou [Nasdara Map](https://nasdaramap.com/), à sua escolha |
+| Mapa | Mapas interativos dentro do app: [iZurvive](https://www.izurvive.com/), [Nasdara Map](https://nasdaramap.com/) ou [KarmaKrew Krasna](https://karmakrew.tv/maps/krasna/), à sua escolha |
 
 Interface em Português (Brasil), English, Español, Français, 简体中文 e हिन्दी: o app abre no idioma do Windows e a escolha fica salva.
 
@@ -77,7 +77,7 @@ Como publicar uma versão (para quem mantém o projeto): [docs/PUBLICAR.md](docs
 
 ## Créditos
 
-Os mapas da aba **Mapa** são o [iZurvive](https://www.izurvive.com/) e o [Nasdara Map](https://nasdaramap.com/), carregados de lá
+Os mapas da aba **Mapa** são o [iZurvive](https://www.izurvive.com/), o [Nasdara Map](https://nasdaramap.com/) e o mapa de Krasna do [KarmaKrew](https://karmakrew.tv/maps/krasna/), carregados de lá
 dentro do app. Todo o mapa, os dados e as marcações pertencem aos seus criadores. Este projeto não é afiliado ao iZurvive, ao
-Nasdara Map nem ao DayZ (Bohemia Interactive). DayZ é marca da Bohemia Interactive, citada aqui só para dizer com que jogo o app
+Nasdara Map, ao KarmaKrew nem ao DayZ (Bohemia Interactive). DayZ é marca da Bohemia Interactive, citada aqui só para dizer com que jogo o app
 funciona (uso nominativo).

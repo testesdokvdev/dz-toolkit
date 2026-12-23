@@ -434,7 +434,7 @@ document.addEventListener('click', (e) => {
   else if (btn.dataset.action === 'cancel') call('cancelRecording');
 });
 
-// --- Mapa (iZurvive ou Nasdara Map; a escolha fica salva no processo principal) ---
+// --- Mapa (iZurvive, Nasdara Map ou KarmaKrew Krasna; a escolha fica salva no processo principal) ---
 let mapInfo = null; // { provider, providers: [{ id, name, site }] }
 
 /** Seletor, credito, link e subtitulo do menu seguem o mapa escolhido */

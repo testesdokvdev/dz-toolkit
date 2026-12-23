@@ -1,6 +1,6 @@
 'use strict';
 // Mapa do DZ dentro do app: uma pagina web presa a janela principal, posicionada em cima da area reservada
-// pela interface. Ha dois mapas para escolher, o iZurvive e o Nasdara Map. Sao sites de terceiros: so o do mapa
+// pela interface. Ha tres mapas para escolher: iZurvive, Nasdara Map e KarmaKrew (Krasna). Sao sites de terceiros: so o do mapa
 // escolhido carrega aqui (e so quando a aba abre), qualquer outro link abre no navegador. As marcacoes feitas
 // em cada mapa ficam no armazenamento do proprio site, numa sessao propria e persistente (partition) que
 // sobrevive ao fechar o app.
@@ -23,6 +23,12 @@ const PROVIDERS = {
     // Direto no mapa: a pagina inicial do site e uma vitrine que oferece o APK para baixar
     home: 'https://nasdaramap.com/map',
     partition: 'persist:nasdaramap',
+  },
+  krasna: {
+    name: 'KarmaKrew Krasna',
+    site: 'karmakrew.tv',
+    home: 'https://karmakrew.tv/maps/krasna/',
+    partition: 'persist:karmakrew',
   },
 };
 const DEFAULT_PROVIDER = 'izurvive';

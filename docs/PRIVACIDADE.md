@@ -11,7 +11,7 @@ Detalhes do que o DZ Toolkit faz (e não faz) com o seu computador. Resumo no [R
   e a checagem de atualização, que a cada 2 horas consulta o `github.com/testesdokvdev/dz-toolkit` (o feed de
   Releases, a página da última Release e o arquivo `latest.yml` dela; nada de API com login) só para saber a versão
   publicada. A aba Mapa só acessa a rede quando você
-  a abre, e carrega apenas o site do mapa escolhido, o iZurvive ou o Nasdara Map (qualquer outro link abre no
+  a abre, e carrega apenas o site do mapa escolhido, o iZurvive, o Nasdara Map ou o KarmaKrew (mapa de Krasna) (qualquer outro link abre no
   navegador). As preferências (inclusive qual mapa você escolheu) ficam num `settings.json` local.
 - **A atualização só é baixada quando você clica em Atualizar.** Ao achar versão nova o app apenas avisa. Se você clicar,
   ele baixa o instalador da Release (conferindo o hash SHA-512 do `latest.yml`), fecha, instala em silêncio e
@@ -20,11 +20,12 @@ Detalhes do que o DZ Toolkit faz (e não faz) com o seu computador. Resumo no [R
   O repositório se chamava `dayz-toolkit`: instalações antigas ainda consultam esse endereço, que o GitHub redireciona
   para `dz-toolkit`.
 - **Os mapas são sites de terceiros e seguem as práticas deles.** Cada um roda com sessão própria (cookies e armazenamento
-  separados do resto do app e do outro mapa), e o app nega todos os pedidos de permissão deles (câmera, microfone, localização, captura de tela). O
+  separados do resto do app e dos outros mapas), e o app nega todos os pedidos de permissão deles (câmera, microfone, localização, captura de tela). O
   iZurvive exibe anúncios e carrega rastreadores de publicidade. O Nasdara Map não tem conta, anúncio nem cookie de
   rastreamento, mas, enquanto um mapa está aberto, conta visitantes (um identificador aleatório e o mapa aberto) e, se você
   usar os grupos opcionais, guarda as marcações compartilhadas num servidor dele (ver a
-  [política de privacidade](https://nasdaramap.com/privacy)). Cada mapa só é carregado quando você o escolhe na aba; depois
+  [política de privacidade](https://nasdaramap.com/privacy)). O KarmaKrew carrega o Google Tag Manager
+  e mostra o próprio aviso de cookies. Cada mapa só é carregado quando você o escolhe na aba; depois
   disso ele fica aberto, escondido, até você fechar o app.
 - **O Rádio Nasdara só escuta, localmente, e só o DZ.** Enquanto você está escutando, ele captura o som do
   processo do jogo (captura de áudio por processo do Windows 10/11, `ActivateAudioInterfaceAsync`), procura os

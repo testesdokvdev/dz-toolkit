@@ -1,2 +1,3 @@
 - Novo: Move Auto. Dá dois toques no W e dois no S (0,5 s cada, com 1 s de pausa), espera 60 s e repete, só com o DZ em foco. Atalho padrão F9; ligar o Move Auto desliga o Auto Run e vice-versa
 - Suporte inicial a Linux no código-fonte (DZ pelo Proton), ainda em testes
+- Mapa de Krasna (KarmaKrew) na aba Mapa

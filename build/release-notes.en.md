@@ -1,2 +1,3 @@
 - New: Move Auto. Taps W twice and S twice (0.5 s each, with a 1 s pause), waits 60 s and repeats, only while DZ is in focus. Default hotkey F9; turning on Move Auto turns off Auto Run and vice versa
 - Initial Linux support in the source code (DZ through Proton), still being tested
+- Krasna map (KarmaKrew) in the Map tab
