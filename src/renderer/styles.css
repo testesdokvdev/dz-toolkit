@@ -87,13 +87,13 @@ kbd {
   background: var(--sidebar);
   border-right: 1px solid var(--border);
 }
-.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav { display: flex; flex-direction: column; gap: 3px; }
 .nav-item {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -628,3 +628,15 @@ select#overlay-display:focus-visible { border-color: var(--blue); }
 .progress-track { height: 8px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
 .progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--green-strong); transition: width .25s ease; }
 .update-progress .small-text { margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+
+/* ---------------- Ajuda do modo segundo plano (Linux) ---------------- */
+.bg-help { grid-column: 1 / -1; padding: 12px 18px; }
+.bg-help summary { cursor: pointer; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.bg-help summary:hover { color: var(--text); }
+.bg-state { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); }
+.bg-state.ok { background: var(--green-soft); color: var(--green); }
+.bg-help .muted { margin: 10px 0 0; }
+.bg-help .muted em { color: var(--text); font-style: normal; font-weight: 600; }
+.bg-code { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--panel); }
+.bg-code code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--text); user-select: text; }
+.bg-code .btn { padding: 4px 10px; font-size: 12px; }

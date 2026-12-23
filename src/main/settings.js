@@ -8,6 +8,7 @@ const DEFAULTS = {
   hotkeys: {
     autorun: { accelerator: 'F7', name: 'F7' },
     clicker: { accelerator: 'F8', name: 'F8' },
+    move: { accelerator: 'F9', name: 'F9' },
   },
   // learned: o que o app ja viu cada servidor fazer funcionando ("host:porta" -> { open, time }); ver restart.js
   server: { host: '', port: 2302, queryPort: null, volume: 70, learned: {} },

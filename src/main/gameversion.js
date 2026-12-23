@@ -2,21 +2,30 @@
 // Versao do DZ instalado no PC (lida do DayZ_x64.exe na biblioteca do Steam), para comparar com a do servidor.
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
-const win32 = require('./win32');
+const native = require('./native');
 
 const GAME_EXE = path.join('steamapps', 'common', 'DayZ', 'DayZ_x64.exe');
-const DEFAULT_STEAM_DIRS = [
-  'C:\\Program Files (x86)\\Steam',
-  'C:\\Program Files\\Steam',
-  'D:\\Steam',
-  'D:\\SteamLibrary',
-];
+const DEFAULT_STEAM_DIRS = process.platform === 'win32'
+  ? [
+    'C:\\Program Files (x86)\\Steam',
+    'C:\\Program Files\\Steam',
+    'D:\\Steam',
+    'D:\\SteamLibrary',
+  ]
+  : [
+    path.join(os.homedir(), '.local', 'share', 'Steam'),
+    path.join(os.homedir(), '.steam', 'steam'),
+    path.join(os.homedir(), '.steam', 'root'),
+    path.join(os.homedir(), '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam'), // Flatpak
+  ];
 
 /** Pasta do Steam registrada no Windows, ou null */
 function registrySteamDir() {
   return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve(null); // no Linux nao ha registro: vale a lista de pastas comuns
     execFile('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { windowsHide: true }, (err, out) => {
       const match = !err && /SteamPath\s+REG_SZ\s+(.+)/i.exec(out);
       resolve(match ? path.normalize(match[1].trim()) : null);
@@ -78,7 +87,7 @@ let exePath;
 /** Versao do DZ do usuario ("1.30.164200") ou null. O caminho e achado uma vez; a versao e relida sempre (o jogo atualiza). */
 async function clientVersion() {
   if (exePath === undefined || (exePath && !fs.existsSync(exePath))) exePath = await findGameExe();
-  const parts = exePath && win32.fileVersion(exePath);
+  const parts = exePath && native.fileVersion(exePath);
   return parts ? formatFileVersion(parts) : null;
 }
 

@@ -29,6 +29,11 @@
           <span class="nav-text"><strong data-i18n="nav.clicker"></strong><small id="nav-sub-clicker"></small></span>
           <span class="nav-dot" id="nav-dot-clicker"></span>
         </button>
+        <button class="nav-item" data-page="move">
+          <span class="nav-icon" data-icon="move"></span>
+          <span class="nav-text"><strong data-i18n="nav.move"></strong><small id="nav-sub-move"></small></span>
+          <span class="nav-dot" id="nav-dot-move"></span>
+        </button>
         <button class="nav-item" data-page="server">
           <span class="nav-icon" data-icon="server"></span>
           <span class="nav-text"><strong data-i18n="nav.server"></strong><small id="nav-sub-server"></small></span>
@@ -101,11 +106,14 @@
               <strong class="hero-status" id="autorun-status"></strong>
               <span class="hero-hint" id="autorun-hint"></span>
             </div>
+            <button class="btn hidden" id="autorun-now"></button>
             <label class="switch big" data-i18n-title="hero.toggle">
               <input type="checkbox" id="autorun-armed" data-i18n-aria="hero.toggle">
               <span class="slider"></span>
             </label>
           </div>
+
+          <details class="card bg-help hidden" id="autorun-bg"></details>
 
           <div class="card">
             <h2 data-i18n="hotkey.title"></h2>
@@ -139,11 +147,14 @@
               <strong class="hero-status" id="clicker-status"></strong>
               <span class="hero-hint" id="clicker-hint"></span>
             </div>
+            <button class="btn hidden" id="clicker-now"></button>
             <label class="switch big" data-i18n-title="hero.toggle">
               <input type="checkbox" id="clicker-armed" data-i18n-aria="hero.toggle">
               <span class="slider"></span>
             </label>
           </div>
+
+          <details class="card bg-help hidden" id="clicker-bg"></details>
 
           <div class="card">
             <h2 data-i18n="hotkey.title"></h2>
@@ -158,6 +169,47 @@
               <li data-i18n="clicker.step1"></li>
               <li data-i18n="clicker.step2"></li>
               <li data-i18n="clicker.step3"></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- Move Auto -->
+      <section class="page" id="page-move">
+        <header class="page-head">
+          <h1 data-i18n="nav.move"></h1>
+          <p data-i18n-html="move.desc.html"></p>
+        </header>
+        <div class="grid">
+          <div class="card hero" id="hero-move">
+            <div class="hero-icon" data-icon="move"></div>
+            <div class="hero-text">
+              <span class="hero-label" data-i18n="hero.status"></span>
+              <strong class="hero-status" id="move-status"></strong>
+              <span class="hero-hint" id="move-hint"></span>
+            </div>
+            <button class="btn hidden" id="move-now"></button>
+            <label class="switch big" data-i18n-title="hero.toggle">
+              <input type="checkbox" id="move-armed" data-i18n-aria="hero.toggle">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <details class="card bg-help hidden" id="move-bg"></details>
+
+          <div class="card">
+            <h2 data-i18n="hotkey.title"></h2>
+            <p class="muted" data-i18n="move.hotkeyHint"></p>
+            <div class="hotkey" data-feature="move"></div>
+            <p class="hotkey-note" data-i18n-html="hotkey.note.html"></p>
+          </div>
+
+          <div class="card">
+            <h2 data-i18n="howto.title"></h2>
+            <ol class="steps">
+              <li data-i18n="move.step1"></li>
+              <li data-i18n="move.step2"></li>
+              <li data-i18n="move.step3"></li>
             </ol>
           </div>
         </div>

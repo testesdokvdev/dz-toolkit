@@ -157,6 +157,10 @@ function renderToggleTool(id) {
   const tool = state[id];
   const key = keyName(id);
   $(`${id}-armed`).checked = tool.armed;
+  // Linux com o jogo no gamescope: liga/desliga pela interface, sem o jogo em foco
+  const now = $(`${id}-now`);
+  now.classList.toggle('hidden', !state.background);
+  now.textContent = t(tool.active ? 'tool.now.stop' : 'tool.now.start');
 
   if (!tool.armed) {
     setHero(id, null, t('state.off'), t('tool.off.hint'));
@@ -167,7 +171,7 @@ function renderToggleTool(id) {
   } else if (!tool.active) {
     setHero(id, 'ready', t('tool.ready'), t(`${id}.ready`, { key }));
     setNav(id, t('tool.ready.nav', { key }), 'on');
-  } else if (state.targetFocused) {
+  } else if (state.targetFocused || state.background) {
     setHero(id, 'on', t(`${id}.doing`), t(`${id}.active`, { key }));
     setNav(id, t(`${id}.doing`), 'on');
   } else {
@@ -344,12 +348,67 @@ function renderOverlay() {
   select.value = (o.displays.find((d) => d.id === o.display) || o.displays.find((d) => d.primary) || {}).id ?? '';
 }
 
+// Linux: instrucoes do modo segundo plano (recolhidas), com o estado atual (state.background)
+const BG_LAUNCH_OPTION = 'gamescope --backend=wayland -f -W 1920 -H 1080 -- %command%';
+
+function bgCodeRow(text) {
+  const row = document.createElement('div');
+  row.className = 'bg-code';
+  const code = document.createElement('code');
+  code.textContent = text;
+  const copy = document.createElement('button');
+  copy.className = 'btn ghost';
+  copy.textContent = t('bg.copy');
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = t('bg.copied');
+      setTimeout(() => { copy.textContent = t('bg.copy'); }, 1500);
+    } catch {
+      // sem permissao da area de transferencia: o texto continua selecionavel
+    }
+  });
+  row.append(code, copy);
+  return row;
+}
+
+function renderBackgroundHelp(id) {
+  const box = $(`${id}-bg`);
+  const linux = state.platform === 'linux';
+  box.classList.toggle('hidden', !linux);
+  if (!linux) return;
+  if (box.dataset.lang !== i18n.language) {
+    const params = { tool: id, start: t('tool.now.start'), stop: t('tool.now.stop') };
+    const summary = document.createElement('summary');
+    summary.append(t('bg.title'), Object.assign(document.createElement('span'), { className: 'bg-state' }));
+    const para = (html) => Object.assign(document.createElement('p'), { className: 'muted', innerHTML: html });
+    box.replaceChildren(
+      summary,
+      para(t('bg.intro')),
+      para(t('bg.step1.html')),
+      bgCodeRow(BG_LAUNCH_OPTION),
+      para(t('bg.step2.html', params)),
+      para(t('bg.step3.html', params)),
+      bgCodeRow(`sh -c 'echo "${id} toggle" | socat - UNIX-CONNECT:$XDG_RUNTIME_DIR/dz-toolkit.sock'`),
+      para(t('bg.step4')),
+    );
+    box.dataset.lang = i18n.language;
+  }
+  const badge = box.querySelector('.bg-state');
+  badge.textContent = t(state.background ? 'bg.on' : 'bg.off');
+  badge.classList.toggle('ok', state.background);
+}
+
 function render() {
   if (!state) return;
   renderTarget();
   renderHotkeys();
   renderToggleTool('autorun');
   renderToggleTool('clicker');
+  renderToggleTool('move');
+  renderBackgroundHelp('autorun');
+  renderBackgroundHelp('clicker');
+  renderBackgroundHelp('move');
   radioFollowGame(false); // a escuta do rádio acompanha o DZ que o app achou
   renderServer();
   renderLive();
@@ -362,6 +421,10 @@ function render() {
 
 $('autorun-armed').addEventListener('change', (e) => call('setAutorunArmed', e.target.checked));
 $('clicker-armed').addEventListener('change', (e) => call('setClickerArmed', e.target.checked));
+$('move-armed').addEventListener('change', (e) => call('setMoveArmed', e.target.checked));
+$('autorun-now').addEventListener('click', () => call('controlTool', 'autorun', 'toggle'));
+$('clicker-now').addEventListener('click', () => call('controlTool', 'clicker', 'toggle'));
+$('move-now').addEventListener('click', () => call('controlTool', 'move', 'toggle'));
 
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('.hotkey [data-action]');

@@ -5,7 +5,7 @@
 const { EventEmitter } = require('events');
 const dns = require('dns').promises;
 const { globalShortcut, screen } = require('electron');
-const win32 = require('./win32');
+const native = require('./native');
 const a2s = require('./a2s');
 const gameVersion = require('./gameversion');
 const { RestartWatcher } = require('./restart');
@@ -31,6 +31,12 @@ const OVERLAY_CORNERS = ['tl', 'tr', 'bl', 'br'];
 const OVERLAY_OFFSET_LIMIT = 4000; // px; cobre ate monitores 4K
 const STATUS_EVERY_MS = 60 * 1000; // intervalo do acompanhamento de status do servidor
 const STATUS_FAST_MS = 10 * 1000; // com o relogio na tela ligado, a hora precisa estar fresca
+// Move Auto: ordem das teclas, quanto cada uma fica apertada e a pausa depois de soltar
+const MOVE_SEQUENCE = ['w', 'w', 's', 's'];
+const MOVE_PRESS_MS = 500;
+const MOVE_PAUSE_MS = 1000;
+const MOVE_CYCLE_PAUSE_MS = 60000; // pausa depois do ultimo S, antes de repetir
+const TOOLS = ['autorun', 'clicker', 'move'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class Toolkit extends EventEmitter {
@@ -45,8 +51,11 @@ class Toolkit extends EventEmitter {
     this._registered = []; // atalhos globais ativos agora
     this._lastShortcutAt = 0;
 
-    this.autorun = { armed: false, active: false, keysHeld: false };
-    this.clicker = { armed: false, active: false, holding: false };
+    this.autorun = { armed: false, active: false, keysHeld: false, heldVia: undefined };
+    this.clicker = { armed: false, active: false, holding: false, heldVia: undefined };
+    this.move = { armed: false, active: false, key: null, heldVia: undefined, run: 0 };
+    // Linux com o jogo no gamescope: as teclas vao por XTest ao servidor X dele e valem com o jogo em segundo plano
+    this._bg = false;
     this.server = {
       monitoring: false,
       phase: 'idle', // idle | checking | offline | confirming | online
@@ -88,11 +97,13 @@ class Toolkit extends EventEmitter {
       if (key) kept.push(keyId(key.accelerator));
     }
 
+    native.init?.(); // Linux: teclado e mouse virtuais prontos antes do primeiro uso
     this._autorunTimer = setInterval(() => this._autorunTick(), 50);
     this._watchTimer = setInterval(() => this._watchTarget(), 200);
     this._lastFocused = false;
     this._nextSearch = 0;
     this._clickerLoop();
+    this._moveLoop();
   }
 
   /**
@@ -101,9 +112,25 @@ class Toolkit extends EventEmitter {
    * Tambem atualiza a interface quando o DZ ganha/perde o foco.
    */
   _watchTarget() {
-    if (this.target && !win32.isWindow(this.target.hwnd)) {
+    if (this.target && !native.isWindow(this.target.hwnd)) {
       this.target = null;
       this._nextSearch = 0;
+      // Jogo fechado no modo segundo plano: para tudo e solta as teclas (nao ha foco que o traga de volta)
+      if (this._bg) {
+        this.autorun.active = false;
+        this.clicker.active = false;
+        this.move.active = false;
+        this._releaseKeys();
+        this._releaseMouse();
+        this._releaseMoveKey();
+      }
+      this._bg = false;
+      this._syncShortcuts();
+      this.changed();
+    }
+    const background = !!this.target && !!native.backgroundCapable?.(this.target.hwnd);
+    if (background !== this._bg) {
+      this._bg = background;
       this.changed();
     }
     if (!this.target && Date.now() >= this._nextSearch) {
@@ -126,12 +153,15 @@ class Toolkit extends EventEmitter {
     const s = this.settings.data;
     return {
       target: this.target,
-      targetFocused: this.target ? win32.isForeground(this.target.hwnd) : false,
+      targetFocused: this.target ? native.isForeground(this.target.hwnd) : false,
+      background: this._bg,
+      platform: process.platform,
       recording: this.recording,
       hotkeys: Object.fromEntries(Object.entries(this.hotkeys)
         .map(([f, k]) => [f, k && { ...k, risky: isRiskyKey(k.accelerator) }])),
       autorun: { armed: this.autorun.armed, active: this.autorun.active },
       clicker: { armed: this.clicker.armed, active: this.clicker.active },
+      move: { armed: this.move.armed, active: this.move.active },
       server: {
         monitoring: this.server.monitoring,
         phase: this.server.phase,
@@ -178,7 +208,7 @@ class Toolkit extends EventEmitter {
 
   /** Janelas que podem ser alvo (as do proprio Toolkit ficam de fora) */
   listWindows() {
-    return win32.listWindows().filter((w) => w.pid !== process.pid);
+    return native.listWindows().filter((w) => w.pid !== process.pid);
   }
 
   /**
@@ -186,7 +216,7 @@ class Toolkit extends EventEmitter {
    * Procura o executavel do jogo (nao o launcher, que tambem comeca com "DZ").
    */
   autoSelectTarget() {
-    if (this.target && win32.isWindow(this.target.hwnd)) return this.target;
+    if (this.target && native.isWindow(this.target.hwnd)) return this.target;
     const windows = this.listWindows();
     const game =
       windows.find((w) => /^dayz_x64\.exe$/i.test(w.process)) ||
@@ -205,7 +235,18 @@ class Toolkit extends EventEmitter {
   }
 
   targetFocused() {
-    return !!this.target && win32.isForeground(this.target.hwnd);
+    return !!this.target && native.isForeground(this.target.hwnd);
+  }
+
+  /**
+   * Por onde enviar teclas e cliques agora: { hwnd } com o jogo no gamescope (XTest no X dele, sem exigir foco) ou
+   * { hwnd: undefined } com o jogo em foco (teclado virtual do sistema). null = nao enviar. Fora do gamescope o foco
+   * continua obrigatorio, para nunca digitar em outra janela.
+   */
+  _inputRoute() {
+    if (!this.target) return null;
+    if (this._bg) return { hwnd: this.target.hwnd };
+    return this.targetFocused() ? { hwnd: undefined } : null;
   }
 
   // ------------------------------------------------------------------
@@ -221,7 +262,23 @@ class Toolkit extends EventEmitter {
   _syncShortcuts() {
     for (const accelerator of this._registered) globalShortcut.unregister(accelerator);
     this._registered = [];
+    native.releaseShortcuts?.();
     if (this.disposed || this.recording || !this.targetFocused()) return;
+
+    const armed = Object.entries(this.hotkeys).filter(([feature, key]) => key && this[feature]?.armed);
+    // O Auto Run segura o Shift. Com ele preso, apertar F7 chega ao sistema como
+    // Shift+F7 e o atalho "F7" nao dispara (nao daria para desligar). Enquanto o
+    // Shift esta preso, cada atalho tambem vale com Shift.
+    const wanted = armed.map(([feature, key]) => [key.accelerator, feature]);
+    if (this.autorun.keysHeld) {
+      for (const [feature, key] of armed) {
+        if (!key.accelerator.split('+').includes('Shift')) wanted.push([`Shift+${key.accelerator}`, feature]);
+      }
+    }
+
+    // Linux com o jogo em outro servidor X (gamescope): o atalho e registrado la
+    const list = wanted.map(([accelerator, feature]) => ({ accelerator, callback: () => this._onShortcut(feature) }));
+    if (native.grabShortcuts?.(this.target.hwnd, list)) return;
 
     const register = (accelerator, feature) => {
       if (this._registered.includes(accelerator)) return true;
@@ -235,20 +292,11 @@ class Toolkit extends EventEmitter {
       return ok;
     };
 
-    const armed = Object.entries(this.hotkeys).filter(([feature, key]) => key && this[feature]?.armed);
-    for (const [feature, key] of armed) {
-      if (!register(key.accelerator, feature) && !this._warned?.has(key.accelerator)) {
-        (this._warned ??= new Set()).add(key.accelerator);
+    for (const [accelerator, feature] of wanted) {
+      const key = this.hotkeys[feature];
+      if (!register(accelerator, feature) && accelerator === key.accelerator && !this._warned?.has(accelerator)) {
+        (this._warned ??= new Set()).add(accelerator);
         this.notify(this.i18n.t('toast.keyInUse', { key: key.name }), 'danger');
-      }
-    }
-
-    // O Auto Run segura o Shift. Com ele preso, apertar F7 chega ao Windows como
-    // Shift+F7 e o atalho "F7" nao dispara (nao daria para desligar). Enquanto o
-    // Shift esta preso, cada atalho tambem vale com Shift.
-    if (this.autorun.keysHeld) {
-      for (const [feature, key] of armed) {
-        if (!key.accelerator.split('+').includes('Shift')) register(`Shift+${key.accelerator}`, feature);
       }
     }
   }
@@ -301,10 +349,13 @@ class Toolkit extends EventEmitter {
   }
 
   _hotkeyPressed(feature) {
-    // Atalhos so valem com o DZ em foco (evita disparar digitando em outro lugar)
-    if (!this.targetFocused()) return;
+    // Atalhos so valem com o DZ em foco (evita disparar digitando em outro lugar); no gamescope o X do jogo so recebe
+    // a tecla com ele em foco de qualquer jeito, e o foco que o app enxerga ali e aproximado
+    if (!this._bg && !this.targetFocused()) return;
+    if (!this.target) return;
     if (feature === 'autorun' && this.autorun.armed) this.setAutorunActive(!this.autorun.active);
     else if (feature === 'clicker' && this.clicker.armed) this.setClickerActive(!this.clicker.active);
+    else if (feature === 'move' && this.move.armed) this.setMoveActive(!this.move.active);
   }
 
   // ------------------------------------------------------------------
@@ -319,28 +370,106 @@ class Toolkit extends EventEmitter {
   }
 
   setAutorunActive(active) {
+    // Auto Run e Move Auto usam o W: ligar um desliga o outro
+    if (active && this.move.active) this.setMoveActive(false);
     this.autorun.active = active;
     this.notify(this.i18n.t(active ? 'toast.autorun.on' : 'toast.autorun.off'), active ? 'success' : 'danger');
     this.changed();
   }
 
   _autorunTick() {
+    // Linux/gamescope: com a tecla do atalho apertada o jogo nao recebe teclas; espera soltar
+    if (native.shortcutBusy?.() && !this.disposed) return;
+    // Parado e sem tecla presa: nada a fazer (o tick de 50 ms nao consulta o sistema)
+    if (!this.autorun.active && !this.autorun.keysHeld) return;
     try {
-      const shouldHold = this.autorun.active && this.targetFocused();
-      if (shouldHold && !this.autorun.keysHeld) {
-        win32.keyDown('shift');
-        win32.keyDown('w');
-        this.autorun.keysHeld = true;
-        this._syncShortcuts();
-      } else if (!shouldHold && this.autorun.keysHeld) {
-        win32.keyUp('w');
-        win32.keyUp('shift');
-        this.autorun.keysHeld = false;
+      const route = this.autorun.active ? this._inputRoute() : null;
+      if (route && !this.autorun.keysHeld) {
+        try {
+          if (native.keyDown('shift', route.hwnd) && native.keyDown('w', route.hwnd)) {
+            this.autorun.keysHeld = true;
+            this.autorun.heldVia = route.hwnd;
+            this._syncShortcuts();
+          } else {
+            native.keyUp('w', route.hwnd);
+            native.keyUp('shift', route.hwnd);
+          }
+        } catch (err) {
+          native.keyUp('w', route.hwnd); // nunca deixar so o Shift preso
+          native.keyUp('shift', route.hwnd);
+          throw err;
+        }
+      } else if (!route && this.autorun.keysHeld) {
+        this._releaseKeys();
         this._syncShortcuts();
       }
     } catch {
       // segue tentando no proximo tick
     }
+  }
+
+  /** Solta W e Shift pelo mesmo caminho por onde foram apertados; falhar num nao impede de soltar o outro */
+  _releaseKeys() {
+    if (!this.autorun.keysHeld) return;
+    const via = this.autorun.heldVia;
+    let failed = false;
+    for (const key of ['w', 'shift']) {
+      try {
+        native.keyUp(key, via);
+      } catch {
+        failed = true;
+      }
+    }
+    // uinput que falhou: tenta de novo no proximo tick. XTest: o servidor X sumiu e ja soltou tudo sozinho.
+    if (!failed || via !== undefined) {
+      this.autorun.keysHeld = false;
+      this.autorun.heldVia = undefined;
+    }
+  }
+
+  _releaseMouse() {
+    if (!this.clicker.holding) return;
+    const via = this.clicker.heldVia;
+    try {
+      native.mouse('rightUp', via);
+    } catch {
+      if (via === undefined) return; // uinput: tenta de novo
+    }
+    this.clicker.holding = false;
+    this.clicker.heldVia = undefined;
+  }
+
+  /**
+   * Liga, desliga ou alterna uma ferramenta sem depender do atalho de teclado: serve ao botao da interface e ao
+   * comando externo (socket), que funcionam com o jogo fora de foco. Ligar so e aceito com o jogo no gamescope
+   * (segundo plano); desligar vale sempre.
+   */
+  controlTool(feature, action) {
+    if (!TOOLS.includes(feature)) return { ok: false, error: 'unknown-tool' };
+    const tool = this[feature];
+    const want = action === 'toggle' ? !tool.active : action === 'on' ? true : action === 'off' ? false : null;
+    if (want === null) return { ok: false, error: 'unknown-action' };
+    if (want && !this.target) return { ok: false, error: 'no-game' };
+    if (want && !this._bg) return { ok: false, error: 'needs-gamescope' };
+    if (want && !tool.armed) {
+      tool.armed = true;
+      this._syncShortcuts();
+    }
+    const setActive = { autorun: this.setAutorunActive, clicker: this.setClickerActive, move: this.setMoveActive }[feature];
+    if (want !== tool.active) setActive.call(this, want);
+    return { ok: true, active: tool.active };
+  }
+
+  /** Estado resumido para o comando externo */
+  controlStatus() {
+    return {
+      ok: true,
+      game: !!this.target,
+      background: this._bg,
+      autorun: { armed: this.autorun.armed, active: this.autorun.active },
+      clicker: { armed: this.clicker.armed, active: this.clicker.active },
+      move: { armed: this.move.armed, active: this.move.active },
+    };
   }
 
   // ------------------------------------------------------------------
@@ -363,26 +492,109 @@ class Toolkit extends EventEmitter {
   async _clickerLoop() {
     while (!this.disposed) {
       try {
-        if (this.clicker.active && this.targetFocused()) {
+        const route = this.clicker.active ? this._inputRoute() : null;
+        if (route) {
           if (!this.clicker.holding) {
-            win32.mouse('rightDown');
+            native.mouse('rightDown', route.hwnd);
             this.clicker.holding = true;
+            this.clicker.heldVia = route.hwnd;
           }
-          win32.mouse('leftDown');
+          native.mouse('leftDown', route.hwnd);
           await sleep(50);
-          win32.mouse('leftUp');
+          native.mouse('leftUp', route.hwnd);
           await sleep(150);
           continue;
         }
-        if (this.clicker.holding) {
-          win32.mouse('rightUp');
-          this.clicker.holding = false;
+        this._releaseMouse();
+      } catch {
+        // segue tentando
+      }
+      await sleep(50);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Move Auto: dois toques no W e dois no S, repetindo enquanto ativo e o DZ em foco
+  // ------------------------------------------------------------------
+
+  setMoveArmed(armed) {
+    this.move.armed = armed;
+    if (!armed) {
+      this.move.active = false;
+      this._releaseMoveKey();
+    }
+    this._syncShortcuts();
+    this.changed();
+  }
+
+  setMoveActive(active) {
+    if (active && this.autorun.active) {
+      this.setAutorunActive(false);
+      this._releaseKeys(); // solta antes do primeiro toque; o tick do Auto Run chegaria depois
+      this._syncShortcuts();
+    }
+    this.move.active = active;
+    this.move.run++; // cada ligada recomeca a sequencia do primeiro W
+    if (!active) this._releaseMoveKey();
+    this.notify(this.i18n.t(active ? 'toast.move.on' : 'toast.move.off'), active ? 'success' : 'danger');
+    this.changed();
+  }
+
+  async _moveLoop() {
+    let step = 0;
+    let run = 0;
+    while (!this.disposed) {
+      try {
+        if (run !== this.move.run) {
+          run = this.move.run;
+          step = 0;
+        }
+        const route = this.move.active && !native.shortcutBusy?.() ? this._inputRoute() : null;
+        if (route) {
+          const key = MOVE_SEQUENCE[step % MOVE_SEQUENCE.length];
+          native.keyDown(key, route.hwnd);
+          this.move.key = key;
+          this.move.heldVia = route.hwnd;
+          const held = await this._moveWait(MOVE_PRESS_MS, run);
+          this._releaseMoveKey();
+          const last = step % MOVE_SEQUENCE.length === MOVE_SEQUENCE.length - 1;
+          if (held && (await this._moveWait(last ? MOVE_CYCLE_PAUSE_MS : MOVE_PAUSE_MS, run))) {
+            step++;
+            continue;
+          }
+          step = 0; // interrompido: recomeca do primeiro W
+        } else {
+          step = 0;
+          this._releaseMoveKey();
         }
       } catch {
         // segue tentando
       }
       await sleep(50);
     }
+  }
+
+  /** Espera ms; devolve false assim que o Move Auto desliga, reinicia ou o jogo perde o foco */
+  async _moveWait(ms, run) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      await sleep(Math.min(25, Math.max(0, end - Date.now())));
+      if (this.disposed || !this.move.active || this.move.run !== run || !this._inputRoute()) return false;
+    }
+    return true;
+  }
+
+  /** Solta a tecla do Move Auto pelo mesmo caminho por onde foi apertada */
+  _releaseMoveKey() {
+    if (!this.move.key) return;
+    const via = this.move.heldVia;
+    try {
+      native.keyUp(this.move.key, via);
+    } catch {
+      if (via === undefined) return; // uinput: tenta de novo
+    }
+    this.move.key = null;
+    this.move.heldVia = undefined;
   }
 
   // ------------------------------------------------------------------
@@ -584,16 +796,23 @@ class Toolkit extends EventEmitter {
     this.disposed = true;
     this.autorun.active = false;
     this.clicker.active = false;
+    this.move.active = false;
     this.server.run++;
     this.status.run++;
     clearInterval(this._autorunTimer);
     clearInterval(this._watchTimer);
     try {
-      if (this.autorun.keysHeld) {
-        win32.keyUp('w');
-        win32.keyUp('shift');
-      }
-      if (this.clicker.holding) win32.mouse('rightUp');
+      this._releaseKeys();
+    } catch {
+      // melhor esforco
+    }
+    try {
+      this._releaseMouse();
+    } catch {
+      // melhor esforco
+    }
+    try {
+      this._releaseMoveKey();
     } catch {
       // melhor esforco
     }

@@ -10,7 +10,7 @@ const { showToast } = require('./toast');
 const { WhatsNew } = require('./whatsnew');
 const { Overlay } = require('./overlay');
 const { MapView } = require('./mapview');
-const { AppAudio } = require('./appaudio');
+const { AppAudio } = require(process.platform === 'win32' ? './appaudio' : './appaudio-linux');
 const { pinUserDataDir } = require('./datadir');
 
 const TOAST_KIND = { success: 'success', danger: 'danger', info: 'info' };
@@ -19,10 +19,26 @@ const TOAST_KIND = { success: 'success', danger: 'danger', info: 'info' };
 const TOOLKIT_METHODS = new Set([
   'snapshot', 'listWindows', 'autoSelectTarget', 'setTarget',
   'recordHotkey', 'cancelRecording', 'setHotkey',
-  'setAutorunArmed', 'setClickerArmed',
+  'setAutorunArmed', 'setClickerArmed', 'setMoveArmed', 'controlTool',
   'setServerConfig', 'startServerMonitor', 'stopServerMonitor',
   'startStatusTracker', 'stopStatusTracker', 'setOverlayConfig',
 ]);
+
+// No Linux o app precisa rodar como cliente X11 (XWayland no Wayland): o DZ no Proton e uma janela X11, e so assim os
+// atalhos globais (XGrabKey) e a lista de janelas enxergam o jogo. A plataforma grafica e escolhida antes de o JS
+// rodar (o Electron ja a escolhe sozinho e grava no switch), entao quem abriu em outra reabre com --ozone-platform=x11.
+if (process.platform === 'linux' && process.env.DISPLAY && app.commandLine.getSwitchValue('ozone-platform') !== 'x11') {
+  // Reabre pelo proprio arquivo no AppImage (o executavel de dentro some quando este processo termina). O
+  // app.relaunch do Electron nao reabria o AppImage, por isso o spawn.
+  const child = require('child_process').spawn(
+    process.env.APPIMAGE || process.execPath,
+    [...process.argv.slice(1), '--ozone-platform=x11'],
+    { detached: true, stdio: 'ignore' },
+  );
+  child.on('error', () => {});
+  child.unref();
+  app.exit(0);
+}
 
 // Antes de tudo que usa a pasta de dados (a trava de instancia unica ja usa): o app mudou de nome, a pasta nao
 pinUserDataDir(app);
@@ -32,6 +48,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   let win = null;
   let toolkit = null;
+  let control = null; // Linux: socket de comando externo
   let mapView = null;
   const gameAudio = new AppAudio((samples, sampleRate) => send('radio:audio', { samples, sampleRate }));
   const updater = new Updater();
@@ -76,7 +93,14 @@ if (!app.requestSingleInstanceLock()) {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
   };
 
-  app.on('second-instance', () => {
+  // Linux: "DZ-Toolkit.AppImage --dz-control=autorun:toggle" (autorun|clicker|move : on|off|toggle) age na instancia aberta
+  app.on('second-instance', (_event, argv) => {
+    const command = (argv || []).find((a) => a.startsWith('--dz-control='));
+    if (command) {
+      const [feature, action] = command.slice('--dz-control='.length).split(':');
+      toolkit?.controlTool(feature, action);
+      return;
+    }
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.show();
@@ -90,6 +114,12 @@ if (!app.requestSingleInstanceLock()) {
     const i18n = new I18n(settings, app.getLocale());
     const whatsNew = new WhatsNew(settings, i18n, app.getVersion());
     toolkit = new Toolkit(settings, i18n);
+    if (process.platform === 'linux') {
+      control = new (require('./control-linux').Control)(toolkit);
+      control.start();
+      // Fechado pelo sistema (logout, kill): sai pelo caminho normal para soltar as teclas
+      for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => app.quit());
+    }
     const overlay = new Overlay();
     toolkit.on('state', (s) => {
       send('toolkit:state', s);
@@ -187,6 +217,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
     gameAudio.stop();
+    control?.stop();
     if (toolkit) toolkit.dispose();
+    require('./native').shutdown?.();
   });
 }

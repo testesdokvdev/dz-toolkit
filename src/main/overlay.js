@@ -8,7 +8,7 @@
 
 const { BrowserWindow, screen } = require('electron');
 const path = require('path');
-const win32 = require('./win32');
+const native = require('./native');
 
 // A janela nasce grande (so para o cartao caber e ser medido) e depois encolhe para o tamanho exato do cartao:
 // assim nao sobra area transparente, que em alguns casos o Windows desenha como um retangulo preto.
@@ -115,7 +115,7 @@ class Overlay {
       },
     });
     win.setIgnoreMouseEvents(true);
-    win32.makePopup(win.getNativeWindowHandle()); // sem isso o Windows nao deixa a janela ter menos de ~39 px de altura
+    native.makePopup(win.getNativeWindowHandle()); // sem isso o Windows nao deixa a janela ter menos de ~39 px de altura
     win.loadFile(path.join(__dirname, '..', 'renderer', 'overlay.html'));
     // A pagina so recebe dados depois de carregar: ao terminar, envia o que estava esperando. Nao da para confiar em
     // webContents.isLoading() aqui (ainda pode dizer "carregando" dentro deste evento) nem em outro evento do app para

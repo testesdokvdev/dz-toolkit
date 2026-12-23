@@ -1,7 +1,7 @@
 # DZ Toolkit
 
 Ferramentas para DZ em um app só: **Auto Run**, **Cliques Automáticos**, **Monitor de Servidor**, relógio do jogo na tela, **Rádio Nasdara** e **Mapa**.
-Feito em Electron; teclado, mouse e janelas usam a API do Windows direto (via `koffi`).
+Feito em Electron; teclado, mouse e janelas usam a API do Windows direto (via `koffi`). Também roda no Linux (veja [Linux](#linux)).
 Projeto independente e não oficial, de código aberto sob a licença [MIT](LICENSE).
 
 ## Recursos
@@ -10,6 +10,7 @@ Projeto independente e não oficial, de código aberto sob a licença [MIT](LICE
 |---|---|
 | Auto Run | Segura Shift + W enquanto ativo e o DZ estiver em foco |
 | Cliques Automáticos | Segura o botão direito do mouse e dá cerca de 5 cliques por segundo com o esquerdo, só com o DZ em foco. Não mira, não detecta nada na tela e não lê o jogo |
+| Move Auto | Dois toques no W e dois no S, repetindo (cada toque 0,5 s, pausa de 1 s; 60 s entre um ciclo e outro), só com o DZ em foco |
 | Monitor de Servidor | Consulta o servidor (Steam A2S, UDP) e avisa com som e alerta na tela quando ele voltar, sem precisar ficar atualizando o DayZ Launcher. O "Status ao vivo" mostra hora do jogo, fila, jogadores, ping e se a versão do seu jogo bate com a do servidor |
 | Relógio na tela | Mostra a hora do jogo, como o servidor informa, num canto da tela, por cima do DZ em janela ou janela sem bordas. Não pega clique nem foco |
 | Rádio Nasdara | Só para o mapa Nasdara (Badlands): escuta o som do DZ, decodifica o morse do rádio dos bunkers (80.0 MHz, de noite) e mostra a grade do mapa e o código da porta de cada bunker, com abertura da posição no iZurvive |
@@ -19,8 +20,26 @@ Interface em Português (Brasil), English, Español, Français, 简体中文 e �
 
 ## Requisitos
 
-- Windows 10 ou 11 (64 bits). O Rádio Nasdara usa a captura de áudio por processo do Windows 10/11.
+- Windows 10 ou 11 (64 bits), ou Linux 64 bits (veja [Linux](#linux)). No Windows, o Rádio Nasdara usa a captura de áudio por processo do Windows 10/11.
 - DayZ para PC.
+
+## Linux
+
+Versão para Linux com o DZ rodando pelo Proton (Steam). Foi gerada e aberta no CachyOS com COSMIC (Wayland); Auto Run, Cliques Automáticos, atalhos e Rádio Nasdara ainda precisam ser conferidos com o DZ aberto. X11 também deve funcionar.
+
+- **Janelas, foco e atalhos:** o app abre como cliente X11 (XWayland, no Wayland) porque o DZ no Proton é uma janela X11. Os atalhos só valem com o DZ em foco, como no Windows. Se você abrir o DZ com o driver Wayland do Proton (`PROTON_ENABLE_WAYLAND`), o app não enxerga a janela.
+- **Teclas e cliques:** saem por um teclado e um mouse virtuais (`/dev/uinput`). Seu usuário precisa de permissão de escrita nele; sem isso o app tenta o XTest, que só alcança janelas X11.
+- **Rádio Nasdara:** escuta só o som do DZ pelo PipeWire/PulseAudio (precisa do `parec` e do `pactl`, pacote `libpulse`).
+- **Relógio na tela:** pode não aparecer por cima do jogo em tela cheia exclusiva; use **Janela sem bordas**.
+- **Atualização automática:** desligada no Linux. Para atualizar, gere o pacote de novo.
+
+```bash
+npm install
+npm start              # abre o app
+npm run dist:linux     # gera dist/DZ-Toolkit-<versão>.AppImage
+```
+
+Não instale as dependências na mesma pasta usada no Windows (dual boot): o `node_modules` guarda o Electron e o `koffi` de uma plataforma só.
 
 ## Instalação e uso
 

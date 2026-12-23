@@ -91,7 +91,7 @@ const MOUSE = {
 };
 
 // Scan codes (set 1): o DZ le o teclado por scan code, nao por virtual key
-const SCAN = { shift: 0x2a, w: 0x11 };
+const SCAN = { shift: 0x2a, w: 0x11, s: 0x1f };
 
 function windowText(hwnd) {
   const buf = Buffer.alloc(512 * 2);

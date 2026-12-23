@@ -47,8 +47,9 @@ class Updater extends EventEmitter {
   }
 
   init() {
-    // Rodando pelo codigo fonte nao ha o que atualizar
-    if (!app.isPackaged) {
+    // Rodando pelo codigo fonte nao ha o que atualizar. No Linux as Releases so tem o instalador do Windows
+    // (nao ha latest-linux.yml), entao a checagem so geraria erro: a atualizacao e feita refazendo o pacote.
+    if (!app.isPackaged || process.platform !== 'win32') {
       this.set({ status: 'dev' });
       return;
     }
